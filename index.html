@@ -97,6 +97,19 @@
   .modal-content{max-width:960px; width:100%; max-height:88vh; overflow-y:auto; display:flex; flex-direction:column; align-items:center;}
   .modal-video-wrap{background:#000; max-width:100%;}
   .modal-video-wrap video{display:block; width:auto; height:auto; max-width:100%; max-height:70vh; margin:0 auto;}
+  .modal-video-wrap img{display:block; width:auto; height:auto; max-width:100%; max-height:70vh; margin:0 auto;}
+  .modal-stage{position:relative; max-width:100%;}
+  .gal-nav{position:absolute; top:50%; transform:translateY(-50%); z-index:3; background:rgba(10,10,10,0.55); border:1px solid var(--line-strong); color:var(--paper); font-family:var(--mono); font-size:16px; width:44px; height:44px; cursor:pointer;}
+  .gal-nav:hover{background:var(--paper); color:var(--ink);}
+  .gal-prev{left:12px;} .gal-next{right:12px;}
+  .gal-bar{display:none; width:100%; margin-top:14px;}
+  .gal-bar.on{display:block;}
+  .gal-count{font-family:var(--mono); font-size:11px; letter-spacing:0.1em; color:var(--grey); margin-bottom:10px;}
+  .gal-thumbs{display:flex; gap:6px; overflow-x:auto; padding-bottom:6px;}
+  .gal-thumb{flex:0 0 auto; width:96px; height:64px; padding:0; border:1px solid var(--line); background:#000; cursor:pointer; opacity:0.55; overflow:hidden; position:relative;}
+  .gal-thumb.active{opacity:1; border-color:var(--paper);}
+  .gal-thumb img,.gal-thumb video{width:100%; height:100%; object-fit:cover; display:block; pointer-events:none;}
+  .gal-thumb .play{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:14px; color:var(--paper); text-shadow:0 0 6px #000;}
   .modal-caption{padding-top:24px; width:100%;}
   .modal-caption h3{font-size:22px; margin-bottom:12px;}
   .modal-meta{display:flex; gap:32px; flex-wrap:wrap;}
@@ -106,6 +119,8 @@
   @media (max-width:860px){
     .modal-overlay{padding:80px 20px 40px;}
     .modal-close{top:20px; right:20px;}
+    .gal-nav{width:36px; height:36px;}
+    .gal-thumb{width:72px; height:48px;}
   }
 
   /* ---------- SERVICES ---------- */
@@ -216,6 +231,7 @@
   </div>
   <div class="work-grid">
 
+
     <div class="tile reveal" data-title="FIFA World Cup — Vancouver" data-full-src="videos/full/fifa-vancouver.mp4" data-client="FIFA / Vancouver Host Committee" data-agency="Victory Creative Group" data-credits="">
       <div class="tile-art"><video autoplay muted loop playsinline><source src="videos/loop/fifa-vancouver.mp4" type="video/mp4"></video></div>
       <div class="tile-scrim"></div>
@@ -225,15 +241,18 @@
       </div>
     </div>
 
-    <div class="tile reveal" data-title="VELD Music Festival" data-full-src="videos/full/veld-recap.mp4" data-client="VELD Music Festival" data-agency="Door24" data-credits="">
+
+    <div class="tile reveal" data-title="The Weeknd × Playboi Carti — Rolling Loud LA 2025" data-full-src="videos/full/rolling-loud-la-2025.mp4" data-client="Rolling Loud" data-agency="Seven Studios / Respective Collective" data-credits="Producer: Natasha Dion
+FPV Pilot + Editor: Matt Crawford">
       <span class="tile-index">02</span>
-      <div class="tile-art"><video autoplay muted loop playsinline><source src="videos/loop/veld-recap.mp4" type="video/mp4"></video></div>
+      <div class="tile-art"><video autoplay muted loop playsinline><source src="videos/loop/rolling-loud-la-2025.mp4" type="video/mp4"></video></div>
       <div class="tile-scrim"></div>
       <div class="tile-info">
-        <p class="tile-title">VELD Music Festival</p>
-        <div class="tile-tags"><span>Events</span><span>Toronto, Canada</span></div>
+        <p class="tile-title">The Weeknd × Playboi Carti — Rolling Loud LA 2025</p>
+        <div class="tile-tags"><span>Events</span><span>Los Angeles, USA</span></div>
       </div>
     </div>
+
 
     <div class="tile reveal" data-title="PGA Championship × American Airlines" data-full-src="videos/full/pga-americanairlines.mp4" data-client="American Airlines" data-agency="Arcpoint Studios / Seven Studios" data-credits="Producer: Natasha Dion">
       <span class="tile-index">03</span>
@@ -244,6 +263,7 @@
         <div class="tile-tags"><span>Events</span><span>Pennsylvania, USA</span></div>
       </div>
     </div>
+
 
     <div class="tile reveal" data-title="Nike × Hibbett — Baytown" data-full-src="videos/full/nike-hibbett.mp4" data-client="Hibbett Sports" data-agency="Major Media Agency / Seven Studios" data-credits="Director: David Sosna
 Producer: Natasha Dion
@@ -257,15 +277,18 @@ FPV + Editor: Matt Crawford">
       </div>
     </div>
 
-    <div class="tile reveal" data-title="PCI Developments — The Stories" data-full-src="videos/full/pci-developments.mp4" data-client="PCI Developments" data-agency="" data-credits="Drone + Editor: Matt Crawford">
+
+    <div class="tile reveal" data-title="JW Marriott Parq Vancouver &amp; The DOUGLAS" data-full-src="videos/full/jw-marriott-douglas.mp4" data-gallery="videos/full/jw-marriott-douglas.mp4|photos/jw-marriott/01.jpg|photos/jw-marriott/02.jpg|photos/jw-marriott/03.jpg|photos/jw-marriott/04.jpg|photos/jw-marriott/05.jpg" data-client="JW Marriott Parq Vancouver &amp; The DOUGLAS, Autograph Collection" data-agency="" data-credits="Drone Operator: Matt Crawford
+Photo Editing: Neue Focus">
       <span class="tile-index">05</span>
-      <div class="tile-art"><video autoplay muted loop playsinline><source src="videos/loop/pci-developments.mp4" type="video/mp4"></video></div>
+      <div class="tile-art"><video autoplay muted loop playsinline><source src="videos/loop/jw-marriott-douglas.mp4" type="video/mp4"></video></div>
       <div class="tile-scrim"></div>
       <div class="tile-info">
-        <p class="tile-title">PCI Developments — The Stories</p>
-        <div class="tile-tags"><span>Commercial</span></div>
+        <p class="tile-title">JW Marriott Parq Vancouver &amp; The DOUGLAS</p>
+        <div class="tile-tags"><span>Commercial</span><span>Vancouver, Canada</span></div>
       </div>
     </div>
+
 
     <div class="tile reveal" data-title="The Agency Forum 2026" data-full-src="videos/full/agency-forum.mp4" data-client="The Agency" data-agency="Seven Studios Media" data-credits="Producer: Natasha Dion, Makenzie Green
 Cam-ops: Talha Pervaiz, Christian Santiago, Henry Smisek, Matt Crawford
@@ -278,6 +301,28 @@ Recap Editor: Matt Crawford">
       <div class="tile-info">
         <p class="tile-title">The Agency Forum 2026</p>
         <div class="tile-tags"><span>Events</span><span>Fort Lauderdale, USA</span></div>
+      </div>
+    </div>
+
+
+    <div class="tile reveal" data-title="VELD Music Festival" data-full-src="videos/full/veld-recap.mp4" data-client="VELD Music Festival" data-agency="Door24" data-credits="">
+      <span class="tile-index">07</span>
+      <div class="tile-art"><video autoplay muted loop playsinline><source src="videos/loop/veld-recap.mp4" type="video/mp4"></video></div>
+      <div class="tile-scrim"></div>
+      <div class="tile-info">
+        <p class="tile-title">VELD Music Festival</p>
+        <div class="tile-tags"><span>Events</span><span>Toronto, Canada</span></div>
+      </div>
+    </div>
+
+
+    <div class="tile reveal" data-title="PCI Developments — The Stories" data-full-src="videos/full/pci-developments.mp4" data-client="PCI Developments" data-agency="" data-credits="Drone + Editor: Matt Crawford">
+      <span class="tile-index">08</span>
+      <div class="tile-art"><video autoplay muted loop playsinline><source src="videos/loop/pci-developments.mp4" type="video/mp4"></video></div>
+      <div class="tile-scrim"></div>
+      <div class="tile-info">
+        <p class="tile-title">PCI Developments — The Stories</p>
+        <div class="tile-tags"><span>Commercial</span></div>
       </div>
     </div>
 
@@ -348,8 +393,17 @@ Recap Editor: Matt Crawford">
 <div class="modal-overlay" id="videoModal">
   <button class="modal-close" id="modalClose" aria-label="Close preview">[ Close ]</button>
   <div class="modal-content">
-    <div class="modal-video-wrap">
-      <video id="modalVideo" controls playsinline></video>
+    <div class="modal-stage">
+      <div class="modal-video-wrap">
+        <video id="modalVideo" controls playsinline></video>
+        <img id="modalImage" alt="" style="display:none;">
+      </div>
+      <button class="gal-nav gal-prev" id="galPrev" aria-label="Previous" style="display:none;">&#8592;</button>
+      <button class="gal-nav gal-next" id="galNext" aria-label="Next" style="display:none;">&#8594;</button>
+    </div>
+    <div class="gal-bar" id="galBar">
+      <p class="gal-count" id="galCount"></p>
+      <div class="gal-thumbs" id="galThumbs"></div>
     </div>
     <div class="modal-caption">
       <h3 id="modalTitle"></h3>
@@ -431,12 +485,75 @@ Recap Editor: Matt Crawford">
   const modalAgency = document.getElementById('modalAgency');
   const modalClientWrap = document.getElementById('modalClientWrap');
 
+  const modalImage = document.getElementById('modalImage');
+  const galPrev = document.getElementById('galPrev');
+  const galNext = document.getElementById('galNext');
+  const galBar = document.getElementById('galBar');
+  const galCount = document.getElementById('galCount');
+  const galThumbs = document.getElementById('galThumbs');
+  let galItems = [], galIndex = 0;
+  const isVideoSrc = (src) => /\.(mp4|mov|webm)$/i.test(src);
+
+  function showItem(i){
+    if(!galItems.length) return;
+    galIndex = (i + galItems.length) % galItems.length;
+    const src = galItems[galIndex];
+    if(isVideoSrc(src)){
+      modalImage.style.display = 'none'; modalImage.removeAttribute('src');
+      modalVideo.style.display = '';
+      modalVideo.src = src; modalVideo.muted = false; modalVideo.currentTime = 0;
+      modalVideo.play().catch(()=>{});
+    } else {
+      modalVideo.pause(); modalVideo.style.display = 'none';
+      modalImage.src = src; modalImage.style.display = '';
+    }
+    galCount.textContent = String(galIndex+1).padStart(2,'0') + ' / ' + String(galItems.length).padStart(2,'0');
+    [...galThumbs.children].forEach((t,k) => t.classList.toggle('active', k === galIndex));
+    const act = galThumbs.children[galIndex];
+    if(act && act.scrollIntoView) act.scrollIntoView({block:'nearest', inline:'center'});
+  }
+
+  function buildGallery(list){
+    galThumbs.innerHTML = '';
+    galItems = [];
+    // keep only files that actually exist: probe each, then build
+    return Promise.all(list.map(src => new Promise(res => {
+      if(isVideoSrc(src)){
+        const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true;
+        v.onloadedmetadata = () => res({src, el:v, video:true}); v.onerror = () => res(null); v.src = src;
+      } else {
+        const im = new Image(); im.onload = () => res({src, el:im}); im.onerror = () => res(null); im.src = src;
+      }
+    }))).then(found => {
+      found = found.filter(Boolean);
+      found.forEach(f => {
+        const b = document.createElement('button'); b.className = 'gal-thumb'; b.type = 'button';
+        b.appendChild(f.el);
+        if(f.video){ const p = document.createElement('span'); p.className = 'play'; p.textContent = '▶'; b.appendChild(p); }
+        const idx = galItems.length; galItems.push(f.src);
+        b.addEventListener('click', (e) => { e.stopPropagation(); showItem(idx); });
+        galThumbs.appendChild(b);
+      });
+      const multi = galItems.length > 1;
+      galPrev.style.display = galNext.style.display = multi ? '' : 'none';
+      galBar.classList.toggle('on', multi);
+      showItem(0);
+    });
+  }
+
   function openModal(tile){
     const fullSrc = tile.dataset.fullSrc;
     if(!fullSrc) return;
-    modalVideo.src = fullSrc;
-    modalVideo.muted = false;
-    modalVideo.currentTime = 0;
+    const gallery = (tile.dataset.gallery || '').split('|').map(x => x.trim()).filter(Boolean);
+    galItems = []; galIndex = 0; galThumbs.innerHTML = '';
+    galPrev.style.display = galNext.style.display = 'none'; galBar.classList.remove('on');
+    modalImage.style.display = 'none'; modalImage.removeAttribute('src'); modalVideo.style.display = '';
+    if(gallery.length){ buildGallery(gallery); }
+    else {
+      modalVideo.src = fullSrc;
+      modalVideo.muted = false;
+      modalVideo.currentTime = 0;
+    }
     modalTitle.textContent = tile.dataset.title || '';
 
     const client = tile.dataset.client || '';
@@ -451,7 +568,7 @@ Recap Editor: Matt Crawford">
 
     modal.classList.add('active');
     document.body.style.overflow = 'hidden';
-    modalVideo.play().catch(()=>{});
+    if(!gallery.length) modalVideo.play().catch(()=>{});
   }
 
   function closeModal(){
@@ -460,7 +577,12 @@ Recap Editor: Matt Crawford">
     modalVideo.pause();
     modalVideo.removeAttribute('src');
     modalVideo.load();
+    modalImage.removeAttribute('src');
+    galItems = [];
   }
+
+  galPrev.addEventListener('click', (e) => { e.stopPropagation(); showItem(galIndex-1); });
+  galNext.addEventListener('click', (e) => { e.stopPropagation(); showItem(galIndex+1); });
 
   document.querySelectorAll('.tile').forEach(tile => {
     tile.setAttribute('tabindex', '0');
@@ -473,7 +595,12 @@ Recap Editor: Matt Crawford">
 
   modalClose.addEventListener('click', closeModal);
   modal.addEventListener('click', (e) => { if(e.target === modal) closeModal(); });
-  document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && modal.classList.contains('active')) closeModal(); });
+  document.addEventListener('keydown', (e) => {
+    if(!modal.classList.contains('active')) return;
+    if(e.key === 'Escape') closeModal();
+    else if(e.key === 'ArrowLeft' && galItems.length > 1) showItem(galIndex-1);
+    else if(e.key === 'ArrowRight' && galItems.length > 1) showItem(galIndex+1);
+  });
 </script>
 
 </body>
