@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/download-order.js": {
+      "maxDuration": 60
+    }
+  }
+}

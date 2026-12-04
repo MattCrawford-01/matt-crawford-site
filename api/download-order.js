@@ -1,5 +1,6 @@
 import { sql } from '@vercel/postgres';
 import archiver from 'archiver';
+import { Readable } from 'stream';
 
 // This is the single link clients get in their order-confirmation email. It looks up
 // everything digital they purchased, fetches each file server-side (with the storage
@@ -34,16 +35,27 @@ export default async function handler(req, res) {
     [mediaIds]
   );
 
-  res.setHeader('Content-Type', 'application/zip');
-  res.setHeader('Content-Disposition', 'attachment; filename="your-photos-and-videos.zip"');
-
-  const archive = archiver('zip', { zlib: { level: 5 } });
+  // Photos and videos are already compressed, so "store" (no extra compression) is much
+  // faster and uses far less CPU than deflating them again for no size benefit.
+  const archive = archiver('zip', { store: true });
   archive.on('error', (err) => {
     // Headers are likely already sent by this point since we're streaming —
     // just end the response, there's no clean way to report an error mid-stream.
     res.end();
   });
-  archive.pipe(res);
+
+  // The response only starts once the first file has actually been fetched. If nothing can
+  // be fetched, the client gets a clear error instead of an empty zip that Windows reports
+  // as "the compressed folder is empty".
+  let started = false;
+  const startResponse = () => {
+    if (started) return;
+    started = true;
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Disposition', 'attachment; filename="your-photos-and-videos.zip"');
+    archive.pipe(res);
+  };
 
   // Folder names come from the folders Matt uploaded (e.g. "Photos/Full Res"). Files uploaded
   // without a folder fall back to "Photos" or "Videos" by type. Names are cleaned so they
@@ -69,14 +81,35 @@ export default async function handler(req, res) {
     return candidate;
   };
 
+  const waitForEntry = () => new Promise((resolve) => {
+    const done = () => { archive.off('entry', done); archive.off('error', done); resolve(); };
+    archive.on('entry', done);
+    archive.on('error', done);
+  });
+
   for (const m of mediaResult.rows) {
     const fileRes = await fetch(m.blob_url, {
       headers: { Authorization: `Bearer ${process.env.BLOB_READ_WRITE_TOKEN}` },
     });
-    if (!fileRes.ok) continue; // skip anything that failed to fetch rather than aborting the whole zip
-    const buffer = Buffer.from(await fileRes.arrayBuffer());
+    if (!fileRes.ok || !fileRes.body) {
+      // Skip anything that failed to fetch rather than aborting the whole zip, but leave a
+      // trace in the Vercel logs so a missing file can be tracked down.
+      console.error(`download-order: could not fetch ${m.filename} (HTTP ${fileRes.status})`);
+      continue;
+    }
+    startResponse();
     const folder = cleanFolder(m.folder) || (m.type === 'video' ? 'Videos' : 'Photos');
-    archive.append(buffer, { name: uniqueName(`${folder}/${m.filename}`) });
+    // Stream each file straight into the zip instead of loading it fully into memory first.
+    // Bytes start flowing to the client immediately, and big videos don't exhaust memory or
+    // hit the function's time limit before anything has been sent.
+    const entryDone = waitForEntry();
+    archive.append(Readable.fromWeb(fileRes.body), { name: uniqueName(`${folder}/${m.filename}`) });
+    await entryDone; // one file at a time keeps memory use flat
+  }
+
+  if (!started) {
+    console.error(`download-order: no files could be fetched for order ${orderId}`);
+    return res.status(502).send('Sorry, we could not retrieve your files right now. Please try again in a moment, or email contact@matt-crawford.com.');
   }
 
   await archive.finalize();
