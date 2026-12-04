@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   }
 
   const sourceMedia = await sql`
-    SELECT type, blob_url, thumb_url, filename, file_size_bytes, width_px, height_px, sort_order
+    SELECT type, blob_url, thumb_url, filename, file_size_bytes, width_px, height_px, folder, sort_order
     FROM media WHERE gallery_id = ${sourceGalleryId} ORDER BY sort_order ASC;
   `;
 
@@ -35,8 +35,8 @@ export default async function handler(req, res) {
 
   for (const m of sourceMedia.rows) {
     await sql`
-      INSERT INTO media (gallery_id, type, blob_url, thumb_url, filename, file_size_bytes, width_px, height_px, sort_order)
-      VALUES (${newGallery.id}, ${m.type}, ${m.blob_url}, ${m.thumb_url}, ${m.filename}, ${m.file_size_bytes}, ${m.width_px}, ${m.height_px}, ${m.sort_order});
+      INSERT INTO media (gallery_id, type, blob_url, thumb_url, filename, file_size_bytes, width_px, height_px, folder, sort_order)
+      VALUES (${newGallery.id}, ${m.type}, ${m.blob_url}, ${m.thumb_url}, ${m.filename}, ${m.file_size_bytes}, ${m.width_px}, ${m.height_px}, ${m.folder}, ${m.sort_order});
     `;
   }
 

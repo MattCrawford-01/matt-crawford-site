@@ -30,7 +30,7 @@ export default async function handler(req, res) {
   }
 
   const mediaResult = await sql.query(
-    `SELECT blob_url, filename FROM media WHERE id = ANY($1::uuid[])`,
+    `SELECT blob_url, filename, type, folder FROM media WHERE id = ANY($1::uuid[]) ORDER BY folder NULLS LAST, type, sort_order`,
     [mediaIds]
   );
 
@@ -45,8 +45,17 @@ export default async function handler(req, res) {
   });
   archive.pipe(res);
 
-  // Guard against duplicate filenames across purchased items (two files sharing a
-  // name would silently overwrite each other inside the zip otherwise).
+  // Folder names come from the folders Matt uploaded (e.g. "Photos/Full Res"). Files uploaded
+  // without a folder fall back to "Photos" or "Videos" by type. Names are cleaned so they
+  // can't escape the zip or contain characters Windows/macOS reject.
+  const cleanFolder = (f) => String(f || '')
+    .split('/')
+    .map(seg => seg.replace(/[\\:*?"<>|]/g, '_').trim())
+    .filter(seg => seg && seg !== '.' && seg !== '..')
+    .join('/');
+
+  // Files are grouped into folders inside the zip. The guard below
+  // stops two files sharing a name from silently overwriting each other within a folder.
   const usedNames = new Set();
   const uniqueName = (name) => {
     if (!usedNames.has(name)) { usedNames.add(name); return name; }
@@ -66,7 +75,8 @@ export default async function handler(req, res) {
     });
     if (!fileRes.ok) continue; // skip anything that failed to fetch rather than aborting the whole zip
     const buffer = Buffer.from(await fileRes.arrayBuffer());
-    archive.append(buffer, { name: uniqueName(m.filename) });
+    const folder = cleanFolder(m.folder) || (m.type === 'video' ? 'Videos' : 'Photos');
+    archive.append(buffer, { name: uniqueName(`${folder}/${m.filename}`) });
   }
 
   await archive.finalize();

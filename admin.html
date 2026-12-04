@@ -58,6 +58,17 @@
   .order-item-ship{font-family:var(--mono); font-size:11px; color:var(--grey); margin-top:10px; line-height:1.6;}
   .fulfilled-badge{display:inline-block; font-family:var(--mono); font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:#7ac47a; margin-top:12px;}
 
+  .dropzone{border:1px dashed var(--line-strong); padding:28px 16px; text-align:center; font-family:var(--mono); font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:var(--grey); margin-bottom:12px; transition:background 0.15s, border-color 0.15s;}
+  .dropzone.over{background:var(--ink-2); border-color:var(--paper); color:var(--paper);}
+  .upload-actions{display:flex; gap:10px; flex-wrap:wrap;}
+  .upload-actions .btn-small{margin-top:0;}
+  .pending-summary{margin-top:14px; font-family:var(--mono); font-size:11px; color:var(--grey); line-height:1.7;}
+  .pending-summary .pending-row{display:flex; justify-content:space-between; gap:12px; border-top:1px solid var(--line); padding:6px 0;}
+  .pending-summary .pending-row span:first-child{color:var(--paper); word-break:break-all;}
+  .pending-total{color:var(--paper); margin-top:6px;}
+  .pending-warn{color:#d9b36c; margin-top:6px;}
+  .deliv-actions{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;}
+  .deliv-actions .btn-small{margin-top:0;}
   .deliv-thumb{position:relative; width:70px; height:70px; cursor:pointer; border:2px solid transparent;}
   .deliv-thumb img{width:100%; height:100%; object-fit:cover; display:block;}
   .deliv-thumb.selected{border-color:var(--paper);}
@@ -109,9 +120,17 @@
     <div id="uploadSection" style="display:none; margin-top:50px;">
       <p class="tag">Upload Photos &amp; Videos</p>
       <div class="field">
-        <input type="file" id="photoFiles" multiple accept="image/*,video/mp4,video/quicktime">
+        <div class="dropzone" id="dropZone">Drag folders or files here</div>
+        <div class="upload-actions">
+          <button class="btn-small" type="button" onclick="document.getElementById('folderInput').click()">[ Choose Folder ]</button>
+          <button class="btn-small" type="button" onclick="document.getElementById('photoFiles').click()">[ Choose Files ]</button>
+          <button class="btn-small" type="button" onclick="clearPending()">[ Clear ]</button>
+        </div>
+        <input type="file" id="folderInput" webkitdirectory multiple style="display:none;">
+        <input type="file" id="photoFiles" multiple accept="image/jpeg,image/png,video/mp4,video/quicktime,.jpg,.jpeg,.png,.mp4,.mov" style="display:none;">
+        <div class="pending-summary" id="pendingSummary"></div>
       </div>
-      <button class="btn" onclick="uploadPhotos()">[ Upload Selected Files ]</button>
+      <button class="btn" id="uploadBtn" onclick="uploadPhotos()">[ Upload Selected Files ]</button>
       <p class="status" id="uploadStatus"></p>
       <div class="upload-progress" id="uploadProgress">
         <div class="upload-progress-track">
@@ -251,6 +270,12 @@
           </div>
           <div class="duplicate-form" id="delivForm-${g.id}">
             <p class="tag" style="margin-bottom:10px;">Select files to send</p>
+            <div class="deliv-actions">
+              <button class="btn-small" onclick="deliverySelectGroup('${g.id}', 'all')">[ Select All ]</button>
+              <button class="btn-small" onclick="deliverySelectGroup('${g.id}', 'photo')">[ All Photos ]</button>
+              <button class="btn-small" onclick="deliverySelectGroup('${g.id}', 'video')">[ All Videos ]</button>
+              <button class="btn-small" onclick="deliverySelectGroup('${g.id}', 'none')">[ Clear ]</button>
+            </div>
             <div class="thumbrow" id="delivThumbs-${g.id}"><span class="status">Loading files...</span></div>
             <input type="email" placeholder="Client email" id="delivEmail-${g.id}" style="margin-top:14px;">
             <label style="display:block; font-family:var(--mono); font-size:10.5px; letter-spacing:0.1em; text-transform:uppercase; color:var(--grey); margin:14px 0 8px;">Attach Your Invoice (Optional)</label>
@@ -336,6 +361,18 @@
     const el = document.getElementById(`delivThumb-${galleryId}-${mediaId}`);
     if (set.has(mediaId)) { set.delete(mediaId); el.classList.remove('selected'); }
     else { set.add(mediaId); el.classList.add('selected'); }
+  }
+
+  function deliverySelectGroup(galleryId, mode) {
+    const media = deliveryMediaByGallery[galleryId];
+    const set = deliverySelected[galleryId];
+    if (!media || !set) return;
+    media.forEach(m => {
+      const want = mode === 'all' || mode === m.type;
+      const el = document.getElementById(`delivThumb-${galleryId}-${m.id}`);
+      if (mode === 'none') { set.delete(m.id); if (el) el.classList.remove('selected'); }
+      else if (want) { set.add(m.id); if (el) el.classList.add('selected'); }
+    });
   }
 
   function readFileAsBase64(file) {
@@ -530,12 +567,150 @@
 
   // ---------- Upload ----------
 
+  const ALLOWED_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', mp4: 'video/mp4', mov: 'video/quicktime' };
+  let pendingFiles = [];   // [{ file, path }]  path = folder/sub/name.ext as chosen or dropped
+  let uploading = false;
+
+  const extOf = (name) => (name.split('.').pop() || '').toLowerCase();
+  const mimeOf = (file) => ALLOWED_TYPES[extOf(file.name)] || file.type;
+  const escapeHtml = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const formatBytes = (b) => b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b >= 1048576 ? Math.round(b / 1048576) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+
+  let lastSkipped = [];
+  let keepTopFolder = false;
+
+  // Works out which folder each file lands in inside the client's zip. If everything was
+  // picked from one wrapper folder (e.g. "Deliverables") that has sub-folders, the wrapper
+  // name is dropped unless "keep top folder" is ticked.
+  function folderPlan(items) {
+    const dirs = items.map(p => p.path.split('/').slice(0, -1));
+    const first = dirs[0] && dirs[0][0];
+    const wrapper = !!first && dirs.every(d => d[0] === first) && dirs.some(d => d.length > 1) ? first : null;
+    const strip = wrapper && !keepTopFolder ? 1 : 0;
+    const folders = items.map((p, i) => {
+      const f = dirs[i].slice(strip).join('/');
+      return f || (mimeOf(p.file).startsWith('video/') ? 'Videos' : 'Photos');
+    });
+    // Remember which files had no folder, so they are stored as "no folder" (type fallback).
+    const explicit = items.map((p, i) => dirs[i].slice(strip).join('/'));
+    return { folders, explicit, wrapper };
+  }
+
+  function addPendingFiles(items) {
+    const have = new Set(pendingFiles.map(p => p.path + '|' + p.file.size));
+    items.forEach(it => {
+      const name = it.file.name;
+      if (name.startsWith('.') || it.path.split('/').some(seg => seg.startsWith('.'))) return; // .DS_Store etc.
+      if (!ALLOWED_TYPES[extOf(name)]) { lastSkipped.push(it.path); return; }
+      const key = it.path + '|' + it.file.size;
+      if (have.has(key)) return;
+      have.add(key);
+      pendingFiles.push(it);
+    });
+    pendingFiles.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: 'base' }));
+    renderPending();
+  }
+
+  function clearPending() {
+    if (uploading) return;
+    pendingFiles = [];
+    lastSkipped = [];
+    renderPending();
+  }
+
+  function renderPending() {
+    const el = document.getElementById('pendingSummary');
+    if (pendingFiles.length === 0 && lastSkipped.length === 0) { el.innerHTML = ''; return; }
+
+    const plan = folderPlan(pendingFiles);
+    const groups = {};
+    pendingFiles.forEach((p, i) => {
+      const folder = plan.folders[i] + '/';
+      const g = groups[folder] || (groups[folder] = { photos: 0, videos: 0, bytes: 0 });
+      if (mimeOf(p.file).startsWith('video/')) g.videos++; else g.photos++;
+      g.bytes += p.file.size;
+    });
+
+    let html = pendingFiles.length ? '<div style="margin-bottom:6px;">Folders in the client\'s zip:</div>' : '';
+    html += Object.keys(groups).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(folder => {
+      const g = groups[folder];
+      const bits = [];
+      if (g.photos) bits.push(`${g.photos} photo${g.photos === 1 ? '' : 's'}`);
+      if (g.videos) bits.push(`${g.videos} video${g.videos === 1 ? '' : 's'}`);
+      return `<div class="pending-row"><span>${escapeHtml(folder)}</span><span>${bits.join(' · ')} · ${formatBytes(g.bytes)}</span></div>`;
+    }).join('');
+
+    if (plan.wrapper) {
+      html += `<label style="display:flex; gap:8px; align-items:center; margin-top:10px; text-transform:none; letter-spacing:0; font-size:11px; color:var(--grey);"><input type="checkbox" style="width:auto; padding:0;" ${keepTopFolder ? 'checked' : ''} onchange="keepTopFolder = this.checked; renderPending();"> Keep “${escapeHtml(plan.wrapper)}” as the top folder in the zip</label>`;
+    }
+
+    if (pendingFiles.length) {
+      const total = pendingFiles.reduce((n, p) => n + p.file.size, 0);
+      html += `<div class="pending-total">${pendingFiles.length} file${pendingFiles.length === 1 ? '' : 's'} ready · ${formatBytes(total)}</div>`;
+    }
+    if (lastSkipped.length) {
+      const shown = lastSkipped.slice(0, 4).map(escapeHtml).join(', ');
+      html += `<div class="pending-warn">Skipped ${lastSkipped.length} unsupported file${lastSkipped.length === 1 ? '' : 's'} (only JPG, PNG, MP4, MOV): ${shown}${lastSkipped.length > 4 ? '…' : ''}</div>`;
+    }
+    el.innerHTML = html;
+  }
+
+  // Folder picker + file picker
+  document.getElementById('folderInput').addEventListener('change', (e) => {
+    addPendingFiles(Array.from(e.target.files).map(f => ({ file: f, path: f.webkitRelativePath || f.name })));
+    e.target.value = '';
+  });
+  document.getElementById('photoFiles').addEventListener('change', (e) => {
+    addPendingFiles(Array.from(e.target.files).map(f => ({ file: f, path: f.name })));
+    e.target.value = '';
+  });
+
+  // Drag & drop (folders included)
+  async function walkEntry(entry, out) {
+    if (entry.isFile) {
+      await new Promise(resolve => entry.file(f => { out.push({ file: f, path: entry.fullPath.replace(/^\//, '') }); resolve(); }, resolve));
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      while (true) {
+        const batch = await new Promise(resolve => reader.readEntries(resolve, () => resolve([])));
+        if (!batch.length) break;
+        for (const child of batch) await walkEntry(child, out);
+      }
+    }
+  }
+
+  const dropZone = document.getElementById('dropZone');
+  ['dragenter', 'dragover'].forEach(evt => dropZone.addEventListener(evt, (e) => { e.preventDefault(); dropZone.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(evt => dropZone.addEventListener(evt, () => dropZone.classList.remove('over')));
+  dropZone.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    // Entries must be grabbed synchronously, before any await.
+    const entries = Array.from(e.dataTransfer.items || [])
+      .filter(i => i.kind === 'file')
+      .map(i => i.webkitGetAsEntry && i.webkitGetAsEntry())
+      .filter(Boolean);
+    const out = [];
+    for (const entry of entries) await walkEntry(entry, out);
+    addPendingFiles(out);
+  });
+  // A file dropped outside the zone shouldn't navigate the page away.
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => e.preventDefault());
+
   async function uploadPhotos() {
-    const { upload } = await import('https://esm.sh/@vercel/blob@latest/client');
+    if (uploading) return;
     const statusEl = document.getElementById('uploadStatus');
-    const files = document.getElementById('photoFiles').files;
     if (!currentGalleryId) { statusEl.textContent = 'Create a gallery first.'; return; }
-    if (files.length === 0) { statusEl.textContent = 'Choose files first.'; return; }
+    if (pendingFiles.length === 0) { statusEl.textContent = 'Choose a folder or files first.'; return; }
+
+    const { upload } = await import('https://esm.sh/@vercel/blob@latest/client');
+    uploading = true;
+    const uploadBtn = document.getElementById('uploadBtn');
+    uploadBtn.disabled = true;
+
+    const queue = pendingFiles.slice();
+    const files = queue.map(p => p.file);
+    const plan = folderPlan(queue);
 
     const progressWrap = document.getElementById('uploadProgress');
     const progressFill = document.getElementById('uploadProgressFill');
@@ -543,7 +718,7 @@
     const progressEta = document.getElementById('uploadProgressEta');
 
     const THUMB_ESTIMATE_BYTES = 150 * 1024;
-    const totalBytes = Array.from(files).reduce((sum, f) => sum + f.size, 0) + files.length * THUMB_ESTIMATE_BYTES;
+    const totalBytes = files.reduce((sum, f) => sum + f.size, 0) + files.length * THUMB_ESTIMATE_BYTES;
     let uploadedBytes = 0;
     const startTime = Date.now();
 
@@ -569,65 +744,93 @@
       progressEta.textContent = remainingSec < 3 ? 'Almost done...' : `~${formatDuration(remainingSec)} remaining`;
     }
 
+    const failed = [];
+    let doneCount = 0;
     let fileIndex = 0;
 
-    for (const file of files) {
+    for (const item of queue) {
+      const file = item.file;
       fileIndex++;
-      const isVideo = file.type.startsWith('video/');
-      statusEl.textContent = `Uploading ${file.name} (${isVideo ? 'video' : 'photo'}) — file ${fileIndex} of ${files.length}...`;
+      const mime = mimeOf(file);
+      const isVideo = mime.startsWith('video/');
+      statusEl.textContent = `Uploading ${item.path} (${isVideo ? 'video' : 'photo'}) — file ${fileIndex} of ${queue.length}...`;
 
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const bytesBeforeThisFile = uploadedBytes;
+      try {
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
 
-      const fullResult = await upload(`galleries/${currentGalleryId}/full-${safeName}`, file, {
-        access: 'private',
-        handleUploadUrl: '/api/blob-upload-token',
-        clientPayload: JSON.stringify({ adminPassword }),
-        onUploadProgress: (event) => {
-          uploadedBytes = bytesBeforeThisFile + (event.loaded || 0);
-          renderProgress();
-        },
-      });
-      uploadedBytes = bytesBeforeThisFile + file.size;
-      renderProgress();
+        const fullResult = await upload(`galleries/${currentGalleryId}/full-${safeName}`, file, {
+          access: 'private',
+          contentType: mime,
+          handleUploadUrl: '/api/blob-upload-token',
+          clientPayload: JSON.stringify({ adminPassword }),
+          onUploadProgress: (event) => {
+            uploadedBytes = bytesBeforeThisFile + (event.loaded || 0);
+            renderProgress();
+          },
+        });
+        uploadedBytes = bytesBeforeThisFile + file.size;
+        renderProgress();
 
-      const thumbBlob = isVideo ? await makeVideoPoster(file) : await makeThumbnail(file);
-      const thumbResult = await upload(`galleries/${currentGalleryId}/thumb-${safeName}.jpg`, thumbBlob, {
-        access: 'private',
-        handleUploadUrl: '/api/blob-upload-token',
-        clientPayload: JSON.stringify({ adminPassword }),
-      });
-      uploadedBytes += THUMB_ESTIMATE_BYTES;
-      renderProgress();
+        let thumbBlob;
+        try {
+          thumbBlob = isVideo ? await makeVideoPoster(file) : await makeThumbnail(file);
+        } catch (e) {
+          thumbBlob = await makePlaceholderThumb(isVideo ? 'Video' : 'Photo');
+        }
+        const thumbResult = await upload(`galleries/${currentGalleryId}/thumb-${safeName}.jpg`, thumbBlob, {
+          access: 'private',
+          contentType: 'image/jpeg',
+          handleUploadUrl: '/api/blob-upload-token',
+          clientPayload: JSON.stringify({ adminPassword }),
+        });
+        uploadedBytes += THUMB_ESTIMATE_BYTES;
+        renderProgress();
 
-      const dimensions = await getMediaDimensions(file, isVideo);
+        const dimensions = await getMediaDimensions(file, isVideo);
 
-      await fetch('/api/admin-register-media', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
-        body: JSON.stringify({
-          galleryId: currentGalleryId,
-          type: isVideo ? 'video' : 'photo',
-          blobUrl: fullResult.url,
-          thumbUrl: thumbResult.url,
-          filename: file.name,
-          fileSizeBytes: file.size,
-          widthPx: dimensions.width,
-          heightPx: dimensions.height,
-        }),
-      });
+        const regRes = await fetch('/api/admin-register-media', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+          body: JSON.stringify({
+            galleryId: currentGalleryId,
+            type: isVideo ? 'video' : 'photo',
+            blobUrl: fullResult.url,
+            thumbUrl: thumbResult.url,
+            filename: file.name,
+            folder: plan.explicit[fileIndex - 1] || null,
+            fileSizeBytes: file.size,
+            widthPx: dimensions.width,
+            heightPx: dimensions.height,
+          }),
+        });
+        if (!regRes.ok) throw new Error('Could not save to gallery');
 
-      const preview = document.createElement('img');
-      preview.src = URL.createObjectURL(thumbBlob);
-      document.getElementById('thumbPreview').appendChild(preview);
+        doneCount++;
+        pendingFiles = pendingFiles.filter(p => p !== item);
+
+        const preview = document.createElement('img');
+        preview.src = URL.createObjectURL(thumbBlob);
+        document.getElementById('thumbPreview').appendChild(preview);
+      } catch (err) {
+        failed.push(item.path);
+        uploadedBytes = bytesBeforeThisFile + file.size + THUMB_ESTIMATE_BYTES; // keep the bar moving
+        renderProgress();
+      }
     }
 
     progressFill.style.width = '100%';
     progressLabel.textContent = '100%';
-    progressEta.textContent = 'Complete';
-    statusEl.textContent = `Done — ${files.length} file(s) uploaded.`;
-    setTimeout(() => { progressWrap.style.display = 'none'; }, 2000);
+    progressEta.textContent = failed.length ? 'Finished with errors' : 'Complete';
+    statusEl.textContent = failed.length
+      ? `${doneCount} uploaded, ${failed.length} failed: ${failed.slice(0, 3).join(', ')}${failed.length > 3 ? '…' : ''}. Failed files are still listed above — click Upload to retry them.`
+      : `Done — ${doneCount} file${doneCount === 1 ? '' : 's'} uploaded.`;
+    setTimeout(() => { progressWrap.style.display = 'none'; }, failed.length ? 6000 : 2000);
 
+    lastSkipped = [];
+    renderPending();
+    uploading = false;
+    uploadBtn.disabled = false;
     loadGalleries();
   }
 
@@ -665,7 +868,7 @@
   }
 
   function makeThumbnail(file) {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement('canvas');
@@ -677,12 +880,26 @@
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         canvas.toBlob(resolve, 'image/jpeg', 0.82);
       };
+      img.onerror = () => reject(new Error('thumbnail failed'));
       img.src = URL.createObjectURL(file);
+    });
+  }
+
+  function makePlaceholderThumb(label) {
+    return new Promise((resolve) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 800; canvas.height = 450;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#141414'; ctx.fillRect(0, 0, 800, 450);
+      ctx.fillStyle = '#8c8c86'; ctx.font = '28px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(label, 400, 232);
+      canvas.toBlob(resolve, 'image/jpeg', 0.82);
     });
   }
 
   function makeVideoPoster(file) {
     return new Promise((resolve, reject) => {
+      setTimeout(() => reject(new Error('poster timed out')), 20000);
       const video = document.createElement('video');
       video.preload = 'metadata';
       video.muted = true;
