@@ -280,6 +280,7 @@
             <input type="email" placeholder="Client email" id="delivEmail-${g.id}" style="margin-top:14px;">
             <label style="display:block; font-family:var(--mono); font-size:10.5px; letter-spacing:0.1em; text-transform:uppercase; color:var(--grey); margin:14px 0 8px;">Attach Your Invoice (Optional)</label>
             <input type="file" accept="application/pdf" id="delivInvoice-${g.id}">
+            <label style="display:flex; gap:8px; align-items:center; margin:16px 0 0; text-transform:none; letter-spacing:0; font-size:12px; color:var(--paper);"><input type="checkbox" id="delivLicense-${g.id}" checked style="width:auto; padding:0;"> Include standard Content License Agreement</label>
             <button class="btn-small" onclick="submitDirectDelivery('${g.id}')" style="margin-top:14px;">[ Send Delivery Email ]</button>
             <p class="status" id="delivStatus-${g.id}"></p>
           </div>
@@ -389,6 +390,7 @@
     const mediaIds = [...(deliverySelected[galleryId] || [])];
     const clientEmail = document.getElementById(`delivEmail-${galleryId}`).value;
     const invoiceFile = document.getElementById(`delivInvoice-${galleryId}`).files[0];
+    const includeLicense = document.getElementById(`delivLicense-${galleryId}`).checked;
 
     if (mediaIds.length === 0) { statusEl.textContent = 'Select at least one file to send.'; return; }
     if (!clientEmail) { statusEl.textContent = 'Client email is required.'; return; }
@@ -405,7 +407,7 @@
     const res = await fetch('/api/admin-send-direct-delivery', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
-      body: JSON.stringify({ galleryId, mediaIds, clientEmail, invoicePdfBase64, invoicePdfFilename }),
+      body: JSON.stringify({ galleryId, mediaIds, clientEmail, invoicePdfBase64, invoicePdfFilename, includeLicense }),
     });
 
     if (res.status === 401) { statusEl.textContent = 'Wrong admin password.'; return; }

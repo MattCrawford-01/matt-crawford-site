@@ -17,7 +17,10 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (!isAuthorized(req)) return res.status(401).json({ error: 'Unauthorized' });
 
-  const { galleryId, mediaIds, clientEmail, invoicePdfBase64, invoicePdfFilename } = req.body;
+  const { galleryId, mediaIds, clientEmail, invoicePdfBase64, invoicePdfFilename, includeLicense } = req.body;
+  // Defaults to including the license unless the admin page explicitly turns it off
+  // (e.g. the client already signed their own license agreement).
+  const attachLicense = includeLicense !== false;
 
   if (!galleryId || !Array.isArray(mediaIds) || mediaIds.length === 0 || !clientEmail) {
     return res.status(400).json({ error: 'galleryId, mediaIds, and clientEmail are required' });
@@ -36,9 +39,10 @@ export default async function handler(req, res) {
 
   const downloadUrl = `https://${req.headers.host}/api/download-order?orderId=${orderId}`;
 
-  const attachments = [
-    { filename: 'matt-crawford-content-license-agreement.pdf', content: LICENSE_AGREEMENT_PDF_BASE64 },
-  ];
+  const attachments = [];
+  if (attachLicense) {
+    attachments.push({ filename: 'matt-crawford-content-license-agreement.pdf', content: LICENSE_AGREEMENT_PDF_BASE64 });
+  }
   if (invoicePdfBase64) {
     attachments.push({
       filename: invoicePdfFilename || 'invoice.pdf',
@@ -56,9 +60,9 @@ export default async function handler(req, res) {
       tagLabel: 'Delivery Ready',
       heading: 'Your Footage<br>Is Ready',
       bodyText: 'Thanks for the opportunity to shoot this for you — everything has been combined into one download below.',
-      mentionLicense: true,
+      mentionLicense: attachLicense,
     }),
-    attachments,
+    ...(attachments.length ? { attachments } : {}),
   });
 
   res.status(200).json({ success: true, orderId });
